@@ -8,6 +8,11 @@ pub struct Settings {
     pub default_quality: String,
     pub max_concurrent: usize,
     pub notifications: bool,
+    /// "system", "light" or "dark".
+    pub theme: String,
+    /// Video format: "webm" (best quality, whatever the site serves, often VP9 or AV1 in
+    /// WebM) or "mp4" (H.264 and AAC in MP4 where the site has them, else its default).
+    pub format: String,
 }
 
 impl Default for Settings {
@@ -17,6 +22,8 @@ impl Default for Settings {
             default_quality: "best".into(),
             max_concurrent: 3,
             notifications: true,
+            theme: "system".into(),
+            format: "webm".into(),
         }
     }
 }
@@ -39,6 +46,8 @@ pub struct DownloadRequest {
     pub url: String,
     /// "best" | "2160" | "1080" | "720" | "480" | "audio-mp3" | "audio-m4a"
     pub quality: String,
+    /// "webm" or "mp4"; the default from Settings when left out.
+    pub format: Option<String>,
     pub playlist: bool,
     pub title: Option<String>,
     pub thumbnail: Option<String>,
@@ -52,6 +61,8 @@ pub struct DownloadEntry {
     pub title: String,
     pub thumbnail: Option<String>,
     pub quality: String,
+    /// "webm" or "mp4", kept so a resumed download gets the same file.
+    pub format: String,
     pub playlist: bool,
     pub status: Status,
     pub percent: f64,
@@ -91,6 +102,13 @@ pub struct MediaInfo {
     pub is_playlist: bool,
     pub entry_count: Option<usize>,
     pub extractor: Option<String>,
+    /// Video heights the source offers (for example 2160, 1080, 720), highest first.
+    /// Empty when unknown, as for playlists.
+    pub heights: Vec<u32>,
+    /// True when the source has an audio stream.
+    pub has_audio: bool,
+    /// True when the source has H.264 video, so "mp4" gives an MP4 file.
+    pub has_h264: bool,
 }
 
 pub fn now_millis() -> u64 {

@@ -24,7 +24,13 @@ struct SetupProgress {
     message: Option<String>,
 }
 
-fn emit_setup(app: &AppHandle, component: &str, phase: &str, percent: f64, message: Option<String>) {
+fn emit_setup(
+    app: &AppHandle,
+    component: &str,
+    phase: &str,
+    percent: f64,
+    message: Option<String>,
+) {
     let _ = app.emit(
         "engine-setup-progress",
         SetupProgress {
@@ -191,7 +197,10 @@ async fn install_ffmpeg(app: &AppHandle, dir: &Path) -> Result<(), String> {
             "ffmpeg.zip",
         )
     } else if cfg!(target_os = "macos") {
-        ("https://evermeet.cx/ffmpeg/getrelease/ffmpeg/zip", "ffmpeg.zip")
+        (
+            "https://evermeet.cx/ffmpeg/getrelease/ffmpeg/zip",
+            "ffmpeg.zip",
+        )
     } else {
         (
             "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-linux64-gpl.tar.xz",

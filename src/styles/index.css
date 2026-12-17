@@ -1,0 +1,257 @@
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-ext-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-ext-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-ext-600.css";
+@import "@fontsource/inter/latin-700.css";
+@import "@fontsource/inter/latin-ext-700.css";
+@import "@fontsource/inter/latin-800.css";
+@import "@fontsource/inter/latin-ext-800.css";
+@import "tailwindcss";
+
+/* `dark:` utilities follow the resolved theme on <html data-theme>, so the user's
+   System / Light / Dark choice wins over the media query. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* GrabIt's palette: Grab yellow on charcoal (dark) or paper (light). The style tile in
+   design/style-tile.html shows it in use. */
+:root {
+  --color-background: #ffffff;
+  --color-surface: #f4f4f1;
+  --color-surface-light: #e9e9e4;
+  --color-surface-elevated: #ffffff;
+  --color-text-primary: #121417;
+  --color-text-secondary: #5d626a;
+  --color-text-tertiary: #8b9099;
+  --color-border: rgb(18 20 23 / 0.09);
+  /* Yellow fills everywhere; on white, yellow text is too faint, so text uses a deeper one. */
+  --color-accent: #ffc21a;
+  --color-accent-strong: #f0a800;
+  --color-accent-text: #a87400;
+  --color-accent-soft: rgb(255 194 26 / 0.18);
+  --color-on-accent: #121417;
+  --color-ink: #121417;
+  --color-success: #16a34a;
+  --color-error: #dc2626;
+  --color-error-soft: rgb(220 38 38 / 0.1);
+  --hero-glow: rgb(255 194 26 / 0.22);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --color-background: #1d2024;
+  --color-surface: #272b30;
+  --color-surface-light: #343941;
+  --color-surface-elevated: #2e3238;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a2a7af;
+  --color-text-tertiary: #6f757e;
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-accent-text: #ffc21a;
+  --color-accent-soft: rgb(255 194 26 / 0.14);
+  --color-success: #5fd38d;
+  --color-error: #ff6b6b;
+  --color-error-soft: rgb(255 107 107 / 0.12);
+  --hero-glow: rgb(255 170 30 / 0.16);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Heavy and uppercase: titles and empty-state headings only. */
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Large, soft corners everywhere: single-line controls are fully round (rounded-full),
+     cards use `card`, thumbnails and small tiles `tile`. */
+  --radius-card: 28px;
+  --radius-tile: 18px;
+  --radius-thumb: 14px;
+
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-surface-light: var(--color-surface-light);
+  --color-surface-elevated: var(--color-surface-elevated);
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-tertiary: var(--color-text-tertiary);
+  --color-border: var(--color-border);
+  --color-accent: var(--color-accent);
+  --color-accent-strong: var(--color-accent-strong);
+  --color-accent-text: var(--color-accent-text);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-on-accent: var(--color-on-accent);
+  --color-ink: var(--color-ink);
+  --color-success: var(--color-success);
+  --color-error: var(--color-error);
+  --color-error-soft: var(--color-error-soft);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-text-primary antialiased;
+    /* Desktop app, not a document: no rubber-band scrolling or text selection by default. */
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+
+  /* The main window is transparent and has no system frame: the app draws the window,
+     with rounded corners and a hairline edge while it floats, square when it fills the
+     screen (maximised or fullscreen). */
+  :root[data-window="main"] body {
+    background: transparent;
+  }
+  :root[data-window="main"] #root {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--color-background);
+  }
+  :root[data-window="main"] #root::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  :root[data-window="main"]:not([data-theme="dark"]) #root::after {
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  }
+  /* Linux: a soft drop shadow in a thin transparent margin around the floating window,
+     so it does not look flat on a light desktop. */
+  :root[data-window="main"][data-platform="linux"]:not([data-window-state="filled"]) body {
+    padding: 12px;
+  }
+  :root[data-window="main"][data-platform="linux"]:not([data-window-state="filled"]) #root {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.14),
+      0 2px 4px rgb(0 0 0 / 0.08),
+      0 4px 10px rgb(0 0 0 / 0.1);
+  }
+  :root[data-window="main"][data-window-state="filled"] #root {
+    border-radius: 0;
+  }
+  :root[data-window="main"][data-window-state="filled"] #root::after {
+    display: none;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+  }
+}
+
+/* Thin, round scrollbars that sit inside the page. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-surface-light) transparent;
+  }
+}
+
+/* Headings in the GrabIt voice: Inter at its heaviest, uppercase, set tight. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* The yellow bar that leads a display line, in place of a dash. */
+@utility lead-bar {
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 0.9em;
+    height: 0.16em;
+    margin-right: 0.28em;
+    border-radius: 999px;
+    background: var(--color-accent);
+    vertical-align: middle;
+    transform: translateY(-0.08em);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@utility animate-rise-in {
+  animation: rise-in 220ms ease-out both;
+}
+
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    var(--color-surface-light) 50%,
+    var(--color-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

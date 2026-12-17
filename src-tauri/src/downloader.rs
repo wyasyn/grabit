@@ -118,6 +118,12 @@ pub async fn fetch_metadata(app: AppHandle, url: String) -> Result<MediaInfo, St
                 })
         });
 
+    let FormatsSummary {
+        heights,
+        has_audio,
+        has_h264,
+    } = formats_summary(&info);
+
     Ok(MediaInfo {
         url,
         title: info
@@ -142,14 +148,63 @@ pub async fn fetch_metadata(app: AppHandle, url: String) -> Result<MediaInfo, St
             .get("extractor_key")
             .and_then(Value::as_str)
             .map(String::from),
+        heights,
+        has_audio,
+        has_h264,
     })
+}
+
+/// What yt-dlp's `formats` offer: the distinct video heights (highest first), whether any
+/// format carries audio, and whether any video is H.264 (so an MP4 can be had). Sources
+/// without a format list (flat playlists) give no heights and are assumed to have both.
+fn formats_summary(info: &Value) -> FormatsSummary {
+    let Some(formats) = info.get("formats").and_then(Value::as_array) else {
+        return FormatsSummary {
+            heights: Vec::new(),
+            has_audio: true,
+            has_h264: true,
+        };
+    };
+    let mut heights: Vec<u32> = formats
+        .iter()
+        .filter(|f| f.get("vcodec").and_then(Value::as_str) != Some("none"))
+        .filter_map(|f| f.get("height").and_then(Value::as_u64))
+        .map(|h| h as u32)
+        .collect();
+    heights.sort_unstable_by(|a, b| b.cmp(a));
+    heights.dedup();
+    let has_audio = formats.iter().any(|f| {
+        f.get("acodec")
+            .and_then(Value::as_str)
+            .is_some_and(|codec| codec != "none")
+    });
+    let has_h264 = formats.iter().any(|f| {
+        f.get("vcodec")
+            .and_then(Value::as_str)
+            .is_some_and(|codec| codec.starts_with("avc1") || codec.starts_with("h264"))
+    });
+    FormatsSummary {
+        heights,
+        has_audio,
+        has_h264,
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct FormatsSummary {
+    heights: Vec<u32>,
+    has_audio: bool,
+    has_h264: bool,
 }
 
 fn build_args(app: &AppHandle, entry: &DownloadEntry) -> Result<Vec<String>, String> {
     let state = app.state::<AppState>();
     let (ffmpeg_dir, app_settings) = {
         let engine = state.engine.lock().unwrap();
-        (engine.ffmpeg_dir.clone(), state.settings.lock().unwrap().clone())
+        (
+            engine.ffmpeg_dir.clone(),
+            state.settings.lock().unwrap().clone(),
+        )
     };
     let dest = settings::download_dir(app, &app_settings)?;
     std::fs::create_dir_all(&dest).map_err(|e| format!("cannot create download folder: {e}"))?;
@@ -176,21 +231,47 @@ fn build_args(app: &AppHandle, entry: &DownloadEntry) -> Result<Vec<String>, Str
         args.push("--ffmpeg-location".into());
         args.push(dir);
     }
-    args.push(if entry.playlist { "--yes-playlist" } else { "--no-playlist" }.into());
+    args.push(
+        if entry.playlist {
+            "--yes-playlist"
+        } else {
+            "--no-playlist"
+        }
+        .into(),
+    );
 
-    match entry.quality.as_str() {
-        "audio-mp3" => args.extend(["-x".into(), "--audio-format".into(), "mp3".into()]),
-        "audio-m4a" => args.extend(["-x".into(), "--audio-format".into(), "m4a".into()]),
-        "best" => args.extend(["-f".into(), "bv*+ba/b".into()]),
-        height => args.extend([
-            "-f".into(),
-            format!("bv*[height<={height}]+ba/b[height<={height}]"),
-        ]),
-    }
+    args.extend(format_args(&entry.quality, &entry.format));
 
     args.push("--".into());
     args.push(entry.url.clone());
     Ok(args)
+}
+
+/// yt-dlp's format options for a quality ("best", a height like "1080", "audio-mp3",
+/// "audio-m4a") and a video format ("webm" or "mp4").
+///
+/// "webm" takes the best streams the site has (on YouTube VP9 or AV1 with Opus, saved as
+/// WebM, or MKV when they do not fit WebM). "mp4" puts H.264 video and AAC audio first, so
+/// where the site has them yt-dlp merges an MP4 (which WhatsApp, phones and TVs play; on
+/// YouTube up to 1080p). Where it does not, nothing is converted: the download is the
+/// site's own format, as with "webm".
+fn format_args(quality: &str, format: &str) -> Vec<String> {
+    let audio = |codec: &str| vec!["-x".into(), "--audio-format".into(), codec.into()];
+    let selector = match quality {
+        "audio-mp3" => return audio("mp3"),
+        "audio-m4a" => return audio("m4a"),
+        "best" => "bv*+ba/b".to_string(),
+        height => format!("bv*[height<={height}]+ba/b[height<={height}]"),
+    };
+    let mut args = vec!["-f".to_string(), selector];
+    if format == "mp4" {
+        let sort = match quality {
+            "best" => "vcodec:h264,res,acodec:aac".to_string(),
+            height => format!("vcodec:h264,res:{height},acodec:aac"),
+        };
+        args.extend(["-S".into(), sort]);
+    }
+    args
 }
 
 fn parse_progress_line(line: &str, entry: &mut DownloadEntry) -> bool {
@@ -199,10 +280,11 @@ fn parse_progress_line(line: &str, entry: &mut DownloadEntry) -> bool {
     };
     let status = p.get("status").and_then(Value::as_str).unwrap_or("");
     let downloaded = p.get("downloaded_bytes").and_then(Value::as_u64);
-    let total = p
-        .get("total_bytes")
-        .and_then(Value::as_u64)
-        .or_else(|| p.get("total_bytes_estimate").and_then(Value::as_f64).map(|f| f as u64));
+    let total = p.get("total_bytes").and_then(Value::as_u64).or_else(|| {
+        p.get("total_bytes_estimate")
+            .and_then(Value::as_f64)
+            .map(|f| f as u64)
+    });
     entry.downloaded_bytes = downloaded.or(entry.downloaded_bytes);
     entry.total_bytes = total.or(entry.total_bytes);
     entry.speed = p.get("speed").and_then(Value::as_f64);
@@ -268,7 +350,9 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
             let state = app.state::<AppState>();
             let event = {
                 let mut downloads = state.downloads.lock().unwrap();
-                let Some(entry) = downloads.get_mut(&id) else { break };
+                let Some(entry) = downloads.get_mut(&id) else {
+                    break;
+                };
                 if let Some(path) = line.strip_prefix(FILE_MARKER) {
                     entry.file_path = Some(path.to_string());
                 } else if line.starts_with('{') {
@@ -276,16 +360,17 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
                         parse_progress_line(&line, entry);
                     }
                 } else if line.starts_with("[download] Downloading item ") {
-                    entry.playlist_progress =
-                        Some(line.trim_start_matches("[download] Downloading ").to_string());
+                    entry.playlist_progress = Some(
+                        line.trim_start_matches("[download] Downloading ")
+                            .to_string(),
+                    );
                     entry.percent = 0.0;
-                } else if line.starts_with("[Merger]")
+                } else if (line.starts_with("[Merger]")
                     || line.starts_with("[ExtractAudio]")
-                    || line.starts_with("[VideoConvertor]")
+                    || line.starts_with("[VideoConvertor]"))
+                    && entry.status == Status::Downloading
                 {
-                    if entry.status == Status::Downloading {
-                        entry.status = Status::Merging;
-                    }
+                    entry.status = Status::Merging;
                 }
                 ProgressEvent {
                     id,
@@ -320,22 +405,22 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
             let mut downloads = state.downloads.lock().unwrap();
             match downloads.get_mut(&id) {
                 Some(entry) => {
-                    let notify;
-                    if entry.status == Status::Paused || entry.status == Status::Cancelled {
-                        // User-initiated stop; keep that status.
-                        notify = None;
-                    } else if exit_ok {
-                        entry.status = Status::Done;
-                        entry.percent = 100.0;
-                        entry.speed = None;
-                        entry.eta = None;
-                        notify = Some((true, entry.title.clone()));
-                    } else {
-                        entry.status = Status::Error;
-                        entry.error =
-                            Some(last_error.unwrap_or_else(|| "download failed".to_string()));
-                        notify = Some((false, entry.title.clone()));
-                    }
+                    let notify =
+                        if entry.status == Status::Paused || entry.status == Status::Cancelled {
+                            // User-initiated stop; keep that status.
+                            None
+                        } else if exit_ok {
+                            entry.status = Status::Done;
+                            entry.percent = 100.0;
+                            entry.speed = None;
+                            entry.eta = None;
+                            Some((true, entry.title.clone()))
+                        } else {
+                            entry.status = Status::Error;
+                            entry.error =
+                                Some(last_error.unwrap_or_else(|| "download failed".to_string()));
+                            Some((false, entry.title.clone()))
+                        };
                     (entry.status, notify)
                 }
                 None => (Status::Cancelled, None),
@@ -356,7 +441,11 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
                 let _ = app
                     .notification()
                     .builder()
-                    .title(if success { "Download complete" } else { "Download failed" })
+                    .title(if success {
+                        "Download complete"
+                    } else {
+                        "Download failed"
+                    })
                     .body(title)
                     .show();
             }
@@ -412,7 +501,7 @@ fn kill_child(app: &AppHandle, id: u64) {
 pub fn kill_all(app: &AppHandle) {
     let state = app.state::<AppState>();
     let mut children = state.children.lock().unwrap();
-    for (_, child) in children.iter_mut() {
+    for child in children.values_mut() {
         let _ = child.kill();
         let _ = child.wait();
     }
@@ -432,6 +521,9 @@ pub fn start_download(
         title: request.title.unwrap_or_else(|| request.url.clone()),
         thumbnail: request.thumbnail,
         quality: request.quality,
+        format: request
+            .format
+            .unwrap_or_else(|| state.settings.lock().unwrap().format.clone()),
         playlist: request.playlist,
         status: Status::Queued,
         percent: 0.0,
@@ -526,4 +618,71 @@ pub fn clear_finished(app: AppHandle, state: tauri::State<'_, AppState>) {
         .unwrap()
         .retain(|_, e| !matches!(e.status, Status::Done | Status::Error | Status::Cancelled));
     emit_snapshot(&app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{format_args, formats_summary};
+
+    #[test]
+    fn webm_keeps_the_best_streams() {
+        assert_eq!(format_args("best", "webm"), ["-f", "bv*+ba/b"]);
+        assert_eq!(
+            format_args("1080", "webm"),
+            ["-f", "bv*[height<=1080]+ba/b[height<=1080]"]
+        );
+    }
+
+    #[test]
+    fn mp4_prefers_h264_and_aac() {
+        assert_eq!(
+            format_args("720", "mp4"),
+            [
+                "-f",
+                "bv*[height<=720]+ba/b[height<=720]",
+                "-S",
+                "vcodec:h264,res:720,acodec:aac"
+            ]
+        );
+        assert_eq!(format_args("best", "mp4")[3], "vcodec:h264,res,acodec:aac");
+    }
+
+    #[test]
+    fn audio_ignores_the_video_format() {
+        assert_eq!(
+            format_args("audio-mp3", "mp4"),
+            ["-x", "--audio-format", "mp3"]
+        );
+    }
+    use serde_json::json;
+
+    #[test]
+    fn summarises_formats() {
+        let info = json!({ "formats": [
+            { "vcodec": "none", "acodec": "opus" },
+            { "vcodec": "vp9", "acodec": "none", "height": 1080 },
+            { "vcodec": "avc1", "acodec": "none", "height": 720 },
+            { "vcodec": "vp9", "acodec": "none", "height": 1080 },
+            { "vcodec": "avc1", "acodec": "mp4a", "height": 360 }
+        ]});
+        let summary = formats_summary(&info);
+        assert_eq!(summary.heights, vec![1080, 720, 360]);
+        assert!(summary.has_audio);
+        assert!(summary.has_h264);
+    }
+
+    #[test]
+    fn no_formats_means_unknown() {
+        let summary = formats_summary(&json!({ "_type": "playlist" }));
+        assert!(summary.heights.is_empty() && summary.has_audio && summary.has_h264);
+    }
+
+    #[test]
+    fn video_only_source() {
+        let info = json!({ "formats": [{ "vcodec": "vp9", "acodec": "none", "height": 480 }] });
+        let summary = formats_summary(&info);
+        assert_eq!(summary.heights, vec![480]);
+        assert!(!summary.has_audio);
+        assert!(!summary.has_h264);
+    }
 }

@@ -1,0 +1,162 @@
+name: CI
+
+# Pushes and pull requests run the checks. A `v*` tag (see README, "Releasing") also
+# builds Windows, macOS and Linux and publishes a draft release in this repository with
+# the installers. Manual runs ("Run workflow") build without releasing.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: "Build Windows and macOS too"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: write # tauri-action creates the release on tags.
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Lint and test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Frontend checks
+        run: pnpm check
+
+      # tauri::generate_context! needs the built frontend to exist.
+      - run: pnpm exec vite build
+
+      - name: cargo fmt
+        run: pnpm rust:fmt
+
+      - name: cargo clippy
+        run: pnpm rust:clippy
+
+      - name: cargo test
+        run: pnpm rust:test
+
+  plan:
+    name: Plan build matrix
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        shell: bash
+        run: |
+          linux='{"name":"linux","platform":"ubuntu-22.04","args":""}'
+          windows='{"name":"windows","platform":"windows-latest","args":""}'
+          mac_arm='{"name":"macos-arm64","platform":"macos-latest","args":"--target aarch64-apple-darwin"}'
+          mac_x64='{"name":"macos-x64","platform":"macos-latest","args":"--target x86_64-apple-darwin"}'
+          full=false
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then full=true; fi
+          if [[ "${{ inputs.all_platforms }}" == "true" ]]; then full=true; fi
+          if [[ "$full" == "true" ]]; then
+            echo "matrix={\"include\":[$linux,$windows,$mac_arm,$mac_x64]}" >> "$GITHUB_OUTPUT"
+          else
+            echo "matrix={\"include\":[$linux]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: [check, plan]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - if: matrix.name == 'linux'
+        name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.name, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: ${{ matrix.name }}
+
+      - run: pnpm install --frozen-lockfile
+
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: Check the tag matches the app version
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [[ "$version" != "${{ github.ref_name }}" ]]; then
+            echo "Tag ${{ github.ref_name }} does not match package.json ($version). Run pnpm version:set first."
+            exit 1
+          fi
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # linuxdeploy's bundled strip is too old for the .relr.dyn sections on newer
+          # toolchains; harmless to skip on the runner too.
+          NO_STRIP: "true"
+        with:
+          args: ${{ matrix.args }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && 'GrabIt v__VERSION__' || '' }}
+          releaseBody: "Download the installer for your system below. Install notes: https://grabit.yasinwalum.com/#download"
+          # Drafts: try the installers, then publish.
+          releaseDraft: true
+          prerelease: false
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: grabit-${{ matrix.name }}
+          path: |
+            src-tauri/target/release/bundle/
+            src-tauri/target/*/release/bundle/
+          if-no-files-found: error
+          retention-days: 14

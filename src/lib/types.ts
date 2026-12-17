@@ -1,27 +1,26 @@
 export type Status =
-  | "queued"
-  | "downloading"
-  | "paused"
-  | "merging"
-  | "done"
-  | "error"
-  | "cancelled";
+  "queued" | "downloading" | "paused" | "merging" | "done" | "error" | "cancelled";
 
-export type Quality =
-  | "best"
-  | "2160"
-  | "1080"
-  | "720"
-  | "480"
-  | "audio-mp3"
-  | "audio-m4a";
+export type Quality = "best" | "2160" | "1080" | "720" | "480" | "audio-mp3" | "audio-m4a";
 
 export interface Settings {
   downloadDir: string | null;
   defaultQuality: Quality;
   maxConcurrent: number;
   notifications: boolean;
+  theme: ThemeChoice;
+  format: VideoFormat;
 }
+
+/**
+ * "webm": the best streams the site has. "mp4": H.264 and AAC where the site has them
+ * (plays everywhere), else the site's own format.
+ */
+export type VideoFormat = "webm" | "mp4";
+
+export const FORMAT_LABELS: Record<VideoFormat, string> = { webm: "WebM", mp4: "MP4" };
+
+export type ThemeChoice = "system" | "light" | "dark";
 
 export interface EnginePaths {
   ytdlp: string | null;
@@ -45,6 +44,11 @@ export interface MediaInfo {
   isPlaylist: boolean;
   entryCount: number | null;
   extractor: string | null;
+  /** Video heights the source offers, highest first; empty when unknown. */
+  heights: number[];
+  hasAudio: boolean;
+  /** The source has H.264 video, so MP4 is possible. */
+  hasH264: boolean;
 }
 
 export interface DownloadEntry {
@@ -53,6 +57,7 @@ export interface DownloadEntry {
   title: string;
   thumbnail: string | null;
   quality: Quality;
+  format: VideoFormat;
   playlist: boolean;
   status: Status;
   percent: number;
@@ -92,11 +97,28 @@ export interface HistoryItem {
 export interface DownloadRequest {
   url: string;
   quality: Quality;
+  /** Left out: the default from Settings. */
+  format?: VideoFormat;
   playlist: boolean;
   title?: string;
   thumbnail?: string;
 }
 
+export const VIDEO_QUALITIES = ["best", "2160", "1080", "720", "480"] as const;
+export const AUDIO_QUALITIES = ["audio-mp3", "audio-m4a"] as const;
+
+/** Short names for chips. */
+export const QUALITY_SHORT: Record<Quality, string> = {
+  best: "Best",
+  "2160": "4K",
+  "1080": "1080p",
+  "720": "720p",
+  "480": "480p",
+  "audio-mp3": "MP3",
+  "audio-m4a": "M4A",
+};
+
+/** Longer names for settings and history. */
 export const QUALITY_LABELS: Record<Quality, string> = {
   best: "Best quality",
   "2160": "4K (2160p)",
@@ -107,42 +129,8 @@ export const QUALITY_LABELS: Record<Quality, string> = {
   "audio-m4a": "Audio only (M4A)",
 };
 
-export function formatBytes(bytes: number | null): string {
-  if (bytes == null || bytes <= 0) return "";
-  const units = ["B", "KB", "MB", "GB"];
-  let value = bytes;
-  let i = 0;
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024;
-    i++;
-  }
-  return `${value.toFixed(value >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
-}
+export const isAudioQuality = (q: Quality) => q.startsWith("audio-");
 
-export function formatSpeed(bytesPerSec: number | null): string {
-  if (bytesPerSec == null || bytesPerSec <= 0) return "";
-  return `${formatBytes(bytesPerSec)}/s`;
-}
-
-export function formatEta(seconds: number | null): string {
-  if (seconds == null || seconds <= 0) return "";
-  const s = Math.round(seconds);
-  if (s < 60) return `${s}s left`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${s % 60}s left`;
-  return `${Math.floor(m / 60)}h ${m % 60}m left`;
-}
-
-export function formatDuration(seconds: number | null): string {
-  if (seconds == null || seconds <= 0) return "";
-  const s = Math.round(seconds);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
-  return `${h > 0 ? `${h}:` : ""}${mm}:${String(sec).padStart(2, "0")}`;
-}
-
-export function looksLikeUrl(text: string): boolean {
-  return /^https?:\/\/\S+\.\S+/.test(text.trim());
-}
+/** Finished, failed or cancelled: nothing more will happen to it. */
+export const isSettled = (status: Status) =>
+  status === "done" || status === "error" || status === "cancelled";

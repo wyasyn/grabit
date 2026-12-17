@@ -1,8 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { mock } from "./mock";
 import type {
   DownloadEntry,
   DownloadRequest,
@@ -14,60 +15,62 @@ import type {
   Settings,
 } from "./types";
 
-export const checkEngine = () => invoke<EnginePaths>("check_engine");
-export const setupEngine = () => invoke<EnginePaths>("setup_engine");
-export const updateEngine = () => invoke<string>("update_engine");
+/** Outside the app (a plain browser, for design work and screenshots) a mock stands in. */
+export const native = isTauri();
 
-export const fetchMetadata = (url: string) =>
-  invoke<MediaInfo>("fetch_metadata", { url });
+const call = <T>(command: string, args?: Record<string, unknown>): Promise<T> =>
+  native ? invoke<T>(command, args) : mock.invoke<T>(command, args);
+
+const on = <T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> =>
+  native ? listen<T>(event, (e) => cb(e.payload)) : mock.listen<T>(event, cb);
+
+export const checkEngine = () => call<EnginePaths>("check_engine");
+export const setupEngine = () => call<EnginePaths>("setup_engine");
+export const updateEngine = () => call<string>("update_engine");
+
+export const fetchMetadata = (url: string) => call<MediaInfo>("fetch_metadata", { url });
 
 export const startDownload = (request: DownloadRequest) =>
-  invoke<number>("start_download", { request });
-export const pauseDownload = (id: number) => invoke("pause_download", { id });
-export const resumeDownload = (id: number) => invoke("resume_download", { id });
-export const cancelDownload = (id: number) => invoke("cancel_download", { id });
-export const getQueue = () => invoke<DownloadEntry[]>("get_queue");
-export const clearFinished = () => invoke("clear_finished");
+  call<number>("start_download", { request });
+export const pauseDownload = (id: number) => call("pause_download", { id });
+export const resumeDownload = (id: number) => call("resume_download", { id });
+export const cancelDownload = (id: number) => call("cancel_download", { id });
+export const getQueue = () => call<DownloadEntry[]>("get_queue");
+export const clearFinished = () => call("clear_finished");
 
-export const getHistory = () => invoke<HistoryItem[]>("get_history");
-export const removeHistoryItem = (id: number) =>
-  invoke("remove_history_item", { id });
-export const clearHistory = () => invoke("clear_history");
+export const getHistory = () => call<HistoryItem[]>("get_history");
+export const removeHistoryItem = (id: number) => call("remove_history_item", { id });
+export const clearHistory = () => call("clear_history");
 
-export const getSettings = () => invoke<Settings>("get_settings");
-export const setSettings = (settings: Settings) =>
-  invoke("set_settings", { settings });
-export const getDefaultDownloadDir = () =>
-  invoke<string>("get_default_download_dir");
+export const getSettings = () => call<Settings>("get_settings");
+export const saveSettings = (settings: Settings) => call("set_settings", { settings });
+export const getDefaultDownloadDir = () => call<string>("get_default_download_dir");
 
-export const openFile = (path: string) =>
-  openPath(path).catch((e) => alert(`Could not open file: ${e}`));
-export const showInFolder = (path: string) =>
-  revealItemInDir(path).catch((e) => alert(`Could not show in folder: ${e}`));
+export const openFile = (path: string) => (native ? openPath(path) : Promise.resolve());
+export const showInFolder = (path: string) => (native ? revealItemInDir(path) : Promise.resolve());
+export const openWebsite = (url: string) =>
+  native ? openUrl(url) : Promise.resolve(void window.open(url, "_blank"));
 
-export async function readClipboardUrl(): Promise<string | null> {
+/** The clipboard's text, or null when it is empty or cannot be read. */
+export async function readClipboard(): Promise<string | null> {
   try {
-    const text = await readText();
-    return text && /^https?:\/\/\S+\.\S+/.test(text.trim()) ? text.trim() : null;
+    const text = native ? await readText() : await mock.clipboard();
+    return text?.trim() || null;
   } catch {
     return null;
   }
 }
 
 export const pickFolder = () =>
-  openDialog({ directory: true, multiple: false }) as Promise<string | null>;
+  native
+    ? (openDialog({ directory: true, multiple: false }) as Promise<string | null>)
+    : Promise.resolve(null);
 
-export const onDownloadsChanged = (
-  cb: (entries: DownloadEntry[]) => void,
-): Promise<UnlistenFn> =>
-  listen<DownloadEntry[]>("downloads-changed", (e) => cb(e.payload));
+export const onDownloadsChanged = (cb: (entries: DownloadEntry[]) => void) =>
+  on<DownloadEntry[]>("downloads-changed", cb);
 
-export const onDownloadProgress = (
-  cb: (p: ProgressEvent) => void,
-): Promise<UnlistenFn> =>
-  listen<ProgressEvent>("download-progress", (e) => cb(e.payload));
+export const onDownloadProgress = (cb: (p: ProgressEvent) => void) =>
+  on<ProgressEvent>("download-progress", cb);
 
-export const onEngineSetupProgress = (
-  cb: (p: EngineSetupProgress) => void,
-): Promise<UnlistenFn> =>
-  listen<EngineSetupProgress>("engine-setup-progress", (e) => cb(e.payload));
+export const onEngineSetupProgress = (cb: (p: EngineSetupProgress) => void) =>
+  on<EngineSetupProgress>("engine-setup-progress", cb);

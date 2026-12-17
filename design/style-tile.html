@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>GrabIt style tile</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --yellow: #ffc21a;
+        --yellow-deep: #f0a800;
+        --ink: #121417;
+        --charcoal: #1d2024;
+        --charcoal-2: #272b30;
+        --charcoal-3: #343941;
+        --paper: #ffffff;
+        --paper-2: #f4f4f1;
+        --muted: #8b9099;
+        --line: rgba(255, 255, 255, 0.1);
+        --r-card: 28px;
+        --r-tile: 18px;
+        --display: "Inter", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #2b2e33;
+        font-family: "Inter", system-ui, sans-serif;
+        color: var(--paper);
+        padding: 48px;
+        min-width: 1280px;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        grid-template-rows: auto auto;
+        gap: 16px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      .q {
+        border-radius: var(--r-card);
+        overflow: hidden;
+        position: relative;
+      }
+      .label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--yellow);
+        margin-bottom: 14px;
+      }
+      .label.dark {
+        color: var(--ink);
+      }
+
+      /* Display type: wide, heavy, uppercase, with a yellow bar in place of a dash */
+      .display {
+        font-family: var(--display);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        text-transform: uppercase;
+        line-height: 0.95;
+        letter-spacing: 0.01em;
+      }
+      .display .bar {
+        display: inline-block;
+        width: 0.9em;
+        height: 0.16em;
+        background: var(--yellow);
+        border-radius: 99px;
+        vertical-align: middle;
+        margin-right: 0.25em;
+        transform: translateY(-0.08em);
+      }
+
+      /* Q1 hero */
+      .hero {
+        min-height: 420px;
+        padding: 36px 40px;
+        background:
+          linear-gradient(
+            90deg,
+            rgba(18, 20, 23, 0.96) 0%,
+            rgba(18, 20, 23, 0.82) 45%,
+            rgba(18, 20, 23, 0.25) 100%
+          ),
+          radial-gradient(120% 90% at 85% 30%, #6b4a1c 0%, #2c2418 45%, #15171a 100%);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .hero .chrome {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--yellow);
+        color: var(--ink);
+        display: grid;
+        place-items: center;
+      }
+      .brand {
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 17px;
+        letter-spacing: 0.02em;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .win {
+        display: flex;
+        gap: 6px;
+      }
+      .win span {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #cfd2d6;
+      }
+      .win span:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+      .hero h1 {
+        font-size: 64px;
+        margin: 28px 0 0;
+      }
+      .hero-row {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        margin-top: 30px;
+      }
+      .ring {
+        position: relative;
+        width: 86px;
+        height: 86px;
+      }
+      .ring svg {
+        transform: rotate(-90deg);
+      }
+      .ring b {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .stats b {
+        display: block;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .stats span {
+        font-size: 13px;
+        color: #b9bdc4;
+        line-height: 1.6;
+      }
+
+      /* Q2 palette + type + input */
+      .kit {
+        background: var(--charcoal-2);
+        padding: 32px 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+      }
+      .swatches {
+        display: flex;
+        gap: 10px;
+      }
+      .sw {
+        flex: 1;
+        height: 84px;
+        border-radius: var(--r-tile);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .sw small {
+        display: block;
+        opacity: 0.7;
+        font-weight: 500;
+      }
+      .type {
+        display: flex;
+        gap: 28px;
+        align-items: flex-end;
+      }
+      .type .aa {
+        font-family: var(--display);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        font-size: 64px;
+        line-height: 0.8;
+        color: var(--yellow);
+      }
+      .type .aa2 {
+        font-weight: 600;
+        font-size: 52px;
+        line-height: 0.8;
+      }
+      .type p {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      /* The URL field: the app's main control */
+      .url {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 64px;
+        padding: 0 8px 0 22px;
+        background: var(--charcoal);
+        border-radius: 999px;
+        box-shadow:
+          0 0 0 2px var(--yellow),
+          0 0 0 7px rgba(255, 194, 26, 0.16);
+      }
+      .url .site {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #ff2d2d;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .url input {
+        flex: 1;
+        min-width: 0;
+        background: none;
+        border: 0;
+        outline: 0;
+        color: var(--paper);
+        font:
+          500 15px "Inter",
+          sans-serif;
+      }
+      .chip {
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        background: var(--charcoal-3);
+        color: #dfe1e4;
+        border: 0;
+      }
+      .go {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--yellow);
+        color: var(--ink);
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .suggest {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+        font-size: 13px;
+        color: #c9ccd1;
+      }
+      .suggest .chip {
+        background: rgba(255, 194, 26, 0.14);
+        color: var(--yellow);
+      }
+
+      /* Q3 light: copy, buttons, tabs */
+      .light {
+        background: var(--paper);
+        color: var(--ink);
+        padding: 34px 40px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 30px 36px;
+      }
+      .light h3 {
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-block;
+        border-bottom: 2px solid var(--ink);
+        padding-bottom: 4px;
+        margin-bottom: 14px;
+      }
+      .light p {
+        font-size: 13px;
+        line-height: 1.65;
+        color: #3b3f46;
+        margin-bottom: 10px;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .btn {
+        height: 44px;
+        padding: 0 22px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font:
+          700 13px "Inter",
+          sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        border: 2px solid transparent;
+      }
+      .btn.y {
+        background: var(--yellow);
+        color: var(--ink);
+      }
+      .btn.yo {
+        border-color: var(--yellow-deep);
+        color: #b07c00;
+        background: none;
+      }
+      .btn.k {
+        background: var(--ink);
+        color: var(--yellow);
+      }
+      .btn.ko {
+        border-color: var(--ink);
+        color: var(--ink);
+        background: none;
+      }
+      .round {
+        display: flex;
+        gap: 8px;
+      }
+      .round span {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 2px solid var(--ink);
+        display: grid;
+        place-items: center;
+      }
+      .round span.y {
+        border-color: var(--yellow-deep);
+        color: #b07c00;
+      }
+      .round span.fill {
+        background: var(--yellow);
+        border-color: var(--yellow);
+      }
+      .seg {
+        display: inline-flex;
+        padding: 5px;
+        border-radius: 999px;
+        background: var(--paper-2);
+        gap: 4px;
+      }
+      .seg span {
+        height: 38px;
+        padding: 0 18px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #5d626a;
+      }
+      .seg span.on {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .seg .count {
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 99px;
+        background: var(--yellow);
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+      }
+      .qual {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .qual span {
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1.5px solid #dcdcd7;
+        font-size: 12.5px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+      }
+      .qual span.on {
+        background: var(--yellow);
+        border-color: var(--yellow);
+      }
+
+      /* Q4 dark app view */
+      .app {
+        background: var(--charcoal);
+        display: flex;
+        flex-direction: column;
+      }
+      .app-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 18px 22px 0;
+      }
+      .app-top .seg {
+        background: var(--charcoal-2);
+      }
+      .app-top .seg span {
+        color: #b5b9bf;
+        height: 34px;
+      }
+      .app-top .seg span.on {
+        background: var(--yellow);
+        color: var(--ink);
+      }
+      .app-top .seg span.on .count {
+        background: var(--ink);
+        color: var(--yellow);
+      }
+      .app-body {
+        padding: 20px 22px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card {
+        background: var(--charcoal-2);
+        border-radius: 22px;
+        padding: 12px;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .thumb {
+        width: 128px;
+        height: 72px;
+        border-radius: 14px;
+        flex: none;
+        position: relative;
+        overflow: hidden;
+      }
+      .thumb i {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        font-style: normal;
+        font-size: 10px;
+        font-weight: 700;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 2px 6px;
+        border-radius: 99px;
+      }
+      .card .meta {
+        flex: 1;
+        min-width: 0;
+      }
+      .card .t {
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .card .s {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 4px;
+        display: flex;
+        gap: 10px;
+      }
+      .track {
+        height: 8px;
+        border-radius: 99px;
+        background: var(--charcoal-3);
+        margin-top: 10px;
+        overflow: hidden;
+      }
+      .track b {
+        display: block;
+        height: 100%;
+        border-radius: 99px;
+        background: var(--yellow);
+      }
+      .acts {
+        display: flex;
+        gap: 6px;
+      }
+      .acts span {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--charcoal-3);
+        color: #e3e5e8;
+      }
+      .acts span.y {
+        background: var(--yellow);
+        color: var(--ink);
+      }
+      .done {
+        color: #5fd38d;
+        font-weight: 600;
+      }
+      .pill-tag {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--yellow);
+      }
+      .foot {
+        margin-top: auto;
+        padding: 14px 22px 20px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .foot .display {
+        font-size: 28px;
+      }
+      .foot small {
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <!-- Q1: hero / landing voice -->
+      <section class="q hero">
+        <div class="chrome">
+          <div class="logo">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 4v12M6 11l6 6 6-6M5 20h14" />
+            </svg>
+          </div>
+          <div class="brand">GRABIT</div>
+          <div class="spacer"></div>
+          <div class="win">
+            <span
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              >
+                <path d="M3 8h10" /></svg
+            ></span>
+            <span
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" /></svg
+            ></span>
+            <span
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" /></svg
+            ></span>
+          </div>
+        </div>
+        <div>
+          <div class="label">Video downloader for Windows, macOS, Linux</div>
+          <h1 class="display">Paste it.<br /><span class="bar"></span>Grab it.</h1>
+          <div class="hero-row">
+            <div class="ring">
+              <svg width="86" height="86" viewBox="0 0 86 86">
+                <circle
+                  cx="43"
+                  cy="43"
+                  r="36"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                  stroke-width="7"
+                />
+                <circle
+                  cx="43"
+                  cy="43"
+                  r="36"
+                  fill="none"
+                  stroke="#ffc21a"
+                  stroke-width="7"
+                  stroke-linecap="round"
+                  stroke-dasharray="226"
+                  stroke-dashoffset="63"
+                />
+              </svg>
+              <b>72%</b>
+            </div>
+            <div class="stats">
+              <b>1,800+ sites</b>
+              <span>YouTube, X, Instagram, TikTok, Facebook<br />Up to 4K, or audio as MP3</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Q2: palette, type, the URL field -->
+      <section class="q kit">
+        <div>
+          <div class="label">Colour</div>
+          <div class="swatches">
+            <div class="sw" style="background: var(--yellow); color: var(--ink)">
+              Grab yellow<small>#FFC21A</small>
+            </div>
+            <div class="sw" style="background: var(--ink); box-shadow: inset 0 0 0 1px var(--line)">
+              Ink<small>#121417</small>
+            </div>
+            <div class="sw" style="background: var(--charcoal-3)">
+              Charcoal<small>#343941</small>
+            </div>
+            <div class="sw" style="background: var(--paper); color: var(--ink)">
+              Paper<small>#FFFFFF</small>
+            </div>
+            <div class="sw" style="background: #5fd38d; color: var(--ink)">
+              Done<small>#5FD38D</small>
+            </div>
+          </div>
+        </div>
+        <div class="type">
+          <div class="aa">Aa</div>
+          <p>Inter ExtraBold<br />Headings, uppercase</p>
+          <div class="aa2">Aa</div>
+          <p>Inter, 400 to 700<br />Everything else</p>
+        </div>
+        <div>
+          <div class="label">The link field</div>
+          <div class="url">
+            <span class="site"
+              ><svg width="12" height="12" viewBox="0 0 24 24" fill="#fff">
+                <path d="M8 5v14l11-7z" /></svg
+            ></span>
+            <input value="https://youtube.com/watch?v=dQw4w9WgXcQ" readonly />
+            <button class="chip">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="8" y="3" width="8" height="4" rx="1.5" />
+                <path
+                  d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"
+                /></svg
+              >Paste
+            </button>
+            <span class="go"
+              ><svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12h14M13 6l6 6-6 6" /></svg
+            ></span>
+          </div>
+          <div class="suggest">
+            <span class="chip">tiktok.com/@chef/video/7310…</span> Link on your clipboard. Use it?
+          </div>
+        </div>
+      </section>
+
+      <!-- Q3: light surface, copy, buttons, tabs, chips -->
+      <section class="q light">
+        <div>
+          <h3>Voice</h3>
+          <p>
+            Copy a link anywhere. Open GrabIt and it is already waiting in the field: one click and
+            the video is on its way to your Downloads folder.
+          </p>
+          <p>Pause when the Wi-Fi drops, resume where it stopped. Nothing downloads twice.</p>
+          <h3 style="margin-top: 12px">Tabs</h3>
+          <div>
+            <span class="seg"
+              ><span class="on">Downloads <span class="count">3</span></span
+              ><span>History</span><span>Settings</span></span
+            >
+          </div>
+        </div>
+        <div>
+          <h3>Buttons</h3>
+          <div class="btns">
+            <span class="btn yo">Paste</span>
+            <span class="btn y">Download</span>
+            <span class="btn ko">History</span>
+            <span class="btn k">Grab all</span>
+          </div>
+          <div class="round">
+            <span class="fill"
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.6"
+                stroke-linecap="round"
+              >
+                <path d="M12 5v14M5 12h14" /></svg
+            ></span>
+            <span class="y"
+              ><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" /></svg
+            ></span>
+            <span
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M15 6l-6 6 6 6" /></svg
+            ></span>
+            <span
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M9 6l6 6-6 6" /></svg
+            ></span>
+          </div>
+          <h3 style="margin-top: 22px">Quality chips</h3>
+          <div class="qual">
+            <span>Best</span><span>4K</span><span class="on">1080p</span><span>720p</span
+            ><span>MP3</span><span>M4A</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Q4: the app, dark -->
+      <section class="q app">
+        <div class="app-top">
+          <span class="seg"
+            ><span class="on">Downloads <span class="count">3</span></span
+            ><span>History</span></span
+          >
+          <div class="spacer"></div>
+          <span class="pill-tag">2.4 MB/s</span>
+        </div>
+        <div class="app-body">
+          <div class="card">
+            <div
+              class="thumb"
+              style="background: linear-gradient(135deg, #f4a340, #7c2d12 60%, #1a1a1a)"
+            >
+              <i>12:04</i>
+            </div>
+            <div class="meta">
+              <div class="t">Lake Victoria at sunrise, drone flight in 4K</div>
+              <div class="s">
+                <span>1080p</span><span>64% of 412 MB</span><span>1 min left</span>
+              </div>
+              <div class="track"><b style="width: 64%"></b></div>
+            </div>
+            <div class="acts">
+              <span class="y"
+                ><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="6" y="5" width="4" height="14" rx="1" />
+                  <rect x="14" y="5" width="4" height="14" rx="1" /></svg
+              ></span>
+              <span
+                ><svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" /></svg
+              ></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="thumb" style="background: linear-gradient(135deg, #3b82f6, #1e1b4b 70%)">
+              <i>3:21</i>
+            </div>
+            <div class="meta">
+              <div class="t">Street food tour, Kampala night market</div>
+              <div class="s"><span>MP3</span><span>Paused at 31%</span></div>
+              <div class="track"><b style="width: 31%; background: #8b9099"></b></div>
+            </div>
+            <div class="acts">
+              <span class="y"
+                ><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5v14l11-7z" /></svg
+              ></span>
+              <span
+                ><svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" /></svg
+              ></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="thumb" style="background: linear-gradient(135deg, #10b981, #064e3b 70%)">
+              <i>0:58</i>
+            </div>
+            <div class="meta">
+              <div class="t">How to fold a fitted sheet in under a minute</div>
+              <div class="s"><span>720p</span><span class="done">Done, 38 MB</span></div>
+            </div>
+            <div class="acts">
+              <span
+                ><svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                  /></svg
+              ></span>
+              <span class="y"
+                ><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5v14l11-7z" /></svg
+              ></span>
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <div class="display"><span class="bar"></span>Grabit</div>
+          <small
+            >Large radius everywhere: fields, buttons,<br />chips and tabs fully round, cards
+            28.</small
+          >
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
