@@ -1,5 +1,6 @@
 // GrabIt website: name the visitor's system on the main download button, mark its
-// platform card, and draw a line under the menu bar once the page scrolls.
+// platform card, keep the download links on the latest release, and draw a line under the
+// menu bar once the page scrolls.
 (function () {
   var platform =
     (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
@@ -17,6 +18,35 @@
     });
     var card = document.querySelector(".platform[data-os='" + os + "']");
     if (card) card.classList.add("mine");
+  }
+
+  // The main button downloads the visitor's installer. Browsers do not say which chip a Mac
+  // has, so on macOS (and unknown systems) it goes to the download section instead.
+  function linkMainButton() {
+    if (os !== "windows" && os !== "linux") return;
+    var installer = document.querySelector(".platform[data-os='" + os + "'] .btn");
+    var main = document.querySelector("a[data-download]");
+    if (installer && main) main.href = installer.href;
+  }
+  linkMainButton();
+
+  // The page links to the release it was written for. If a newer one is out, use its files.
+  if (window.fetch) {
+    fetch("https://api.github.com/repos/wyasyn/grabit/releases/latest")
+      .then(function (res) {
+        return res.ok ? res.json() : null;
+      })
+      .then(function (release) {
+        if (!release || !release.assets) return;
+        document.querySelectorAll("[data-asset]").forEach(function (el) {
+          var asset = release.assets.find(function (a) {
+            return a.name.endsWith(el.dataset.asset);
+          });
+          if (asset) el.href = asset.browser_download_url;
+        });
+        linkMainButton();
+      })
+      .catch(function () {});
   }
 
   var nav = document.querySelector(".nav");

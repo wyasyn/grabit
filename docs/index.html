@@ -68,10 +68,7 @@
             other sites. No account, no ads, nothing to set up.
           </p>
           <div class="actions">
-            <a
-              class="btn btn-primary"
-              href="https://github.com/wyasyn/grabit/releases/latest"
-              data-download
+            <a class="btn btn-primary" href="#download" data-download
               ><span data-download-label>Download GrabIt</span></a
             >
             <a class="text-link" href="#download"
@@ -226,13 +223,20 @@
             <article class="platform" data-os="windows">
               <h3>Windows</h3>
               <p class="req">Windows 10 and 11</p>
-              <a class="btn btn-outline" href="https://github.com/wyasyn/grabit/releases/latest"
+              <a
+                class="btn btn-outline"
+                href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt_0.2.0_x64-setup.exe"
+                data-asset="_x64-setup.exe"
                 >Download .exe</a
               >
               <p class="alt">
                 Or the
-                <a href="https://github.com/wyasyn/grabit/releases/latest">.msi installer</a> for
-                managed PCs.
+                <a
+                  href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt_0.2.0_x64_en-US.msi"
+                  data-asset="_x64_en-US.msi"
+                  >.msi installer</a
+                >
+                for managed PCs.
               </p>
               <p class="note">
                 If Windows says it protected your PC, choose More info, then Run anyway.
@@ -241,10 +245,21 @@
             <article class="platform" data-os="mac">
               <h3>macOS</h3>
               <p class="req">macOS 12 and later</p>
-              <a class="btn btn-outline" href="https://github.com/wyasyn/grabit/releases/latest"
+              <a
+                class="btn btn-outline"
+                href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt_0.2.0_aarch64.dmg"
+                data-asset="_aarch64.dmg"
                 >Download .dmg</a
               >
-              <p class="alt">For Apple silicon (M1 and later) and Intel Macs.</p>
+              <p class="alt">
+                For Apple silicon (M1 and later). Or the
+                <a
+                  href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt_0.2.0_x64.dmg"
+                  data-asset="_x64.dmg"
+                  >Intel .dmg</a
+                >
+                for older Macs.
+              </p>
               <p class="note">
                 The first time, open System Settings, Privacy &amp; Security and choose Open Anyway.
               </p>
@@ -252,14 +267,26 @@
             <article class="platform" data-os="linux">
               <h3>Linux</h3>
               <p class="req">Any recent distribution</p>
-              <a class="btn btn-outline" href="https://github.com/wyasyn/grabit/releases/latest"
+              <a
+                class="btn btn-outline"
+                href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt_0.2.0_amd64.AppImage"
+                data-asset="_amd64.AppImage"
                 >Download .AppImage</a
               >
               <p class="alt">
                 Or the
-                <a href="https://github.com/wyasyn/grabit/releases/latest">.deb</a> for Ubuntu and
-                Debian, the <a href="https://github.com/wyasyn/grabit/releases/latest">.rpm</a> for
-                Fedora.
+                <a
+                  href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt_0.2.0_amd64.deb"
+                  data-asset="_amd64.deb"
+                  >.deb</a
+                >
+                for Ubuntu and Debian, the
+                <a
+                  href="https://github.com/wyasyn/grabit/releases/download/v0.2.0/GrabIt-0.2.0-1.x86_64.rpm"
+                  data-asset=".x86_64.rpm"
+                  >.rpm</a
+                >
+                for Fedora.
               </p>
               <p class="note">Make the AppImage executable first: <code>chmod +x</code>.</p>
             </article>
