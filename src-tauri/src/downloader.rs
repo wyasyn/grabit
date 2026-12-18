@@ -303,6 +303,16 @@ fn parse_progress_line(line: &str, entry: &mut DownloadEntry) -> bool {
     true
 }
 
+/// Add the size of a saved file to `saved`. yt-dlp reports progress per stream, so after a
+/// merge its last total is the audio alone; the file on disk has the real size. A playlist
+/// saves several files, which add up.
+fn add_file_size(saved: Option<u64>, path: &str) -> Option<u64> {
+    match std::fs::metadata(path) {
+        Ok(meta) => Some(saved.unwrap_or(0) + meta.len()),
+        Err(_) => saved,
+    }
+}
+
 fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
     let state = app.state::<AppState>();
     let entry = {
@@ -342,6 +352,7 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
         });
 
         let mut last_emit = std::time::Instant::now();
+        let mut saved_bytes = None;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             let line = line.trim().to_string();
             if line.is_empty() {
@@ -355,6 +366,7 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
                 };
                 if let Some(path) = line.strip_prefix(FILE_MARKER) {
                     entry.file_path = Some(path.to_string());
+                    saved_bytes = add_file_size(saved_bytes, path);
                 } else if line.starts_with('{') {
                     if entry.status == Status::Downloading {
                         parse_progress_line(&line, entry);
@@ -414,6 +426,8 @@ fn spawn_job(app: &AppHandle, id: u64) -> Result<(), String> {
                             entry.percent = 100.0;
                             entry.speed = None;
                             entry.eta = None;
+                            entry.total_bytes = saved_bytes.or(entry.total_bytes);
+                            entry.downloaded_bytes = saved_bytes.or(entry.downloaded_bytes);
                             Some((true, entry.title.clone()))
                         } else {
                             entry.status = Status::Error;
@@ -515,7 +529,7 @@ pub fn start_download(
     request: DownloadRequest,
 ) -> Result<u64, String> {
     let id = state.next_id.fetch_add(1, Ordering::SeqCst);
-    let entry = DownloadEntry {
+    let mut entry = DownloadEntry {
         id,
         url: request.url.clone(),
         title: request.title.unwrap_or_else(|| request.url.clone()),
@@ -536,7 +550,13 @@ pub fn start_download(
         error: None,
         created_at: now_millis(),
     };
-    state.downloads.lock().unwrap().insert(id, entry);
+    {
+        let mut downloads = state.downloads.lock().unwrap();
+        // History uses this as its id, so links added in the same millisecond must differ.
+        let newest = downloads.values().map(|e| e.created_at).max().unwrap_or(0);
+        entry.created_at = entry.created_at.max(newest + 1);
+        downloads.insert(id, entry);
+    }
     pump_queue(&app);
     Ok(id)
 }
@@ -622,7 +642,7 @@ pub fn clear_finished(app: AppHandle, state: tauri::State<'_, AppState>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_args, formats_summary};
+    use super::{add_file_size, format_args, formats_summary};
 
     #[test]
     fn webm_keeps_the_best_streams() {
@@ -654,6 +674,24 @@ mod tests {
             ["-x", "--audio-format", "mp3"]
         );
     }
+
+    #[test]
+    fn saved_files_add_up_and_missing_ones_are_skipped() {
+        let dir = std::env::temp_dir().join(format!("grabit-size-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.mp4"), dir.join("b.mp4"));
+        std::fs::write(&a, [0; 300]).unwrap();
+        std::fs::write(&b, [0; 20]).unwrap();
+        let one = add_file_size(None, a.to_str().unwrap());
+        let two = add_file_size(one, b.to_str().unwrap());
+        let missing = dir.join("gone.mp4");
+        let after_missing = add_file_size(two, missing.to_str().unwrap());
+        let none = add_file_size(None, missing.to_str().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!((one, two), (Some(300), Some(320)));
+        assert_eq!((after_missing, none), (Some(320), None));
+    }
+
     use serde_json::json;
 
     #[test]

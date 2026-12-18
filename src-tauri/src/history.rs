@@ -1,8 +1,9 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager};
 
-use crate::models::{now_millis, HistoryItem};
+use crate::models::{now_millis, HistoryItem, Status};
 use crate::state::AppState;
 
 fn history_file(app: &AppHandle) -> Result<PathBuf, String> {
@@ -19,7 +20,39 @@ pub fn load(app: &AppHandle) -> Vec<HistoryItem> {
         .ok()
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str(&s).ok())
+        .map(unique_ids)
         .unwrap_or_default()
+}
+
+/// Give every item its own id. Up to 0.2.0 a retry left its failed row behind under the same
+/// id, and links added in the same millisecond shared one. Keep the newest row of a retry
+/// (history is newest first) and renumber the rest.
+fn unique_ids(items: Vec<HistoryItem>) -> Vec<HistoryItem> {
+    let mut used: HashSet<u64> = items.iter().map(|i| i.id).collect();
+    let mut kept: Vec<HistoryItem> = Vec::with_capacity(items.len());
+    for mut item in items {
+        let same_id = kept.iter().find(|k| k.id == item.id);
+        if let Some(newer) = same_id {
+            let retried = item.status == Status::Error
+                && newer.url == item.url
+                && newer.quality == item.quality;
+            if retried {
+                continue;
+            }
+            while !used.insert(item.id) {
+                item.id += 1;
+            }
+        }
+        kept.push(item);
+    }
+    kept
+}
+
+/// Put an item at the top, in place of an earlier attempt at the same download.
+fn put(history: &mut Vec<HistoryItem>, item: HistoryItem) {
+    history.retain(|h| h.id != item.id);
+    history.insert(0, item);
+    history.truncate(500);
 }
 
 fn persist(app: &AppHandle, items: &[HistoryItem]) {
@@ -41,7 +74,7 @@ pub fn record(app: &AppHandle, download_id: u64) {
         }
     };
     let item = HistoryItem {
-        id: entry.created_at, // unique enough and stable across sessions
+        id: entry.created_at, // unique, kept by a retry, and stable across sessions
         url: entry.url,
         title: entry.title,
         thumbnail: entry.thumbnail,
@@ -52,8 +85,7 @@ pub fn record(app: &AppHandle, download_id: u64) {
         finished_at: now_millis(),
     };
     let mut history = state.history.lock().unwrap();
-    history.insert(0, item);
-    history.truncate(500);
+    put(&mut history, item);
     persist(app, &history);
 }
 
@@ -74,4 +106,45 @@ pub fn clear_history(app: AppHandle, state: tauri::State<'_, AppState>) {
     let mut history = state.history.lock().unwrap();
     history.clear();
     persist(&app, &history);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{put, unique_ids};
+    use crate::models::{HistoryItem, Status};
+
+    fn item(id: u64, url: &str, status: Status) -> HistoryItem {
+        HistoryItem {
+            id,
+            url: url.into(),
+            title: url.into(),
+            thumbnail: None,
+            quality: "best".into(),
+            file_path: None,
+            total_bytes: None,
+            status,
+            finished_at: 0,
+        }
+    }
+
+    #[test]
+    fn a_retry_replaces_its_failed_row() {
+        let mut history = vec![item(2, "b", Status::Done), item(1, "a", Status::Error)];
+        put(&mut history, item(1, "a", Status::Done));
+        let rows: Vec<_> = history.iter().map(|h| (h.id, h.status)).collect();
+        assert_eq!(rows, [(1, Status::Done), (2, Status::Done)]);
+    }
+
+    #[test]
+    fn loading_repairs_shared_ids() {
+        let history = unique_ids(vec![
+            item(1, "a", Status::Done),
+            item(1, "a", Status::Error),
+            item(1, "b", Status::Done),
+            item(2, "c", Status::Error),
+        ]);
+        let rows: Vec<_> = history.iter().map(|h| (h.id, h.url.as_str())).collect();
+        assert_eq!(rows, [(1, "a"), (3, "b"), (2, "c")]);
+        assert_eq!(history[0].status, Status::Done);
+    }
 }
