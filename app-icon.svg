@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The GrabIt mark, as in src/components/Logo.tsx. -->
+  <circle cx="512" cy="512" r="492" fill="#ffc21a" />
+  <g transform="translate(512 512) scale(22.55) translate(-12 -12)" fill="none" stroke="#121417" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4v11M6.5 10.5 12 16l5.5-5.5M5 20h14" />
+  </g>
+</svg>
