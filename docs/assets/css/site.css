@@ -568,6 +568,9 @@ code {
   font-size: 13px;
   color: var(--muted);
 }
+.footer-credit + .footer-credit {
+  margin-top: 6px;
+}
 .footer-credit a {
   color: inherit;
 }
