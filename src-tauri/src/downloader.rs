@@ -1,4 +1,6 @@
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
+use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::Ordering;
 
@@ -13,10 +15,46 @@ use crate::{history, settings};
 
 const FILE_MARKER: &str = "GRABIT_FILE::";
 
+/// Environment changes for programs started from an AppImage: `None` removes a variable.
+///
+/// An AppImage points PYTHONHOME, LD_LIBRARY_PATH, PATH and others at its own files. The
+/// system's yt-dlp (Python) and ffmpeg inherit that and fail to start, so take those paths
+/// out and keep whatever else a variable holds.
+fn outside_appimage(
+    vars: impl Iterator<Item = (OsString, OsString)>,
+    appdir: &Path,
+) -> Vec<(OsString, Option<OsString>)> {
+    vars.filter_map(|(name, value)| {
+        let entries: Vec<_> = std::env::split_paths(&value).collect();
+        if !entries.iter().any(|p| p.starts_with(appdir)) {
+            return None;
+        }
+        let kept = entries
+            .iter()
+            .filter(|p| !p.as_os_str().is_empty() && !p.starts_with(appdir));
+        let value = std::env::join_paths(kept).ok().filter(|v| !v.is_empty());
+        Some((name, value))
+    })
+    .collect()
+}
+
+/// The changes for this process; none unless it runs from an AppImage.
+fn engine_env() -> Vec<(OsString, Option<OsString>)> {
+    match std::env::var_os("APPDIR") {
+        Some(dir) if !dir.is_empty() => outside_appimage(std::env::vars_os(), Path::new(&dir)),
+        _ => Vec::new(),
+    }
+}
+
 /// Async command for one-shot engine calls; hides the console window on Windows.
 pub fn engine_command(program: &str) -> tokio::process::Command {
-    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = tokio::process::Command::new(program);
+    for (name, value) in engine_env() {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -28,8 +66,13 @@ pub fn engine_command(program: &str) -> tokio::process::Command {
 /// Blocking variant for long-lived downloads. Uses std::process so child
 /// handles can live in (and be dropped from) managed state without a runtime.
 fn engine_command_std(program: &str) -> std::process::Command {
-    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = std::process::Command::new(program);
+    for (name, value) in engine_env() {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -642,7 +685,30 @@ pub fn clear_finished(app: AppHandle, state: tauri::State<'_, AppState>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{add_file_size, format_args, formats_summary};
+    use super::{add_file_size, format_args, formats_summary, outside_appimage};
+
+    #[cfg(unix)]
+    #[test]
+    fn appimage_paths_are_removed_for_other_programs() {
+        let vars = [
+            ("PYTHONHOME", "/tmp/.mount_G/usr/"),
+            ("LD_LIBRARY_PATH", "/tmp/.mount_G/usr/lib/:"),
+            ("PATH", "/tmp/.mount_G/usr/bin/:/usr/bin:/bin"),
+            ("HOME", "/home/someone"),
+        ];
+        let changes = outside_appimage(
+            vars.iter().map(|(k, v)| (k.into(), v.into())),
+            "/tmp/.mount_G".as_ref(),
+        );
+        assert_eq!(
+            changes,
+            [
+                ("PYTHONHOME".into(), None),
+                ("LD_LIBRARY_PATH".into(), None),
+                ("PATH".into(), Some("/usr/bin:/bin".into())),
+            ]
+        );
+    }
 
     #[test]
     fn webm_keeps_the_best_streams() {
