@@ -1,6 +1,6 @@
 [package]
 name = "grabit"
-version = "0.2.2"
+version = "0.2.3"
 description = "GrabIt — download videos from YouTube, X, Instagram, Facebook and 1800+ sites"
 authors = ["wyasyn"]
 edition = "2021"
