@@ -56,7 +56,7 @@ export function SetupScreen() {
         <h1 className="display text-[58px]">
           Welcome to
           <br />
-          <span className="lead-bar">GrabIt.</span>
+          <span className="lead-indent">GrabIt.</span>
         </h1>
         <p className="mt-6 max-w-md text-[15px] leading-relaxed text-text-secondary">
           GrabIt uses two free, open-source tools to fetch videos. It downloads its own copies now

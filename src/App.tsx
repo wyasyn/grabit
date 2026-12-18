@@ -120,7 +120,7 @@ function Main() {
       {dragging && (
         <div className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-card border-[3px] border-dashed border-accent bg-background/85 backdrop-blur-sm">
           <p className="display text-4xl">
-            <span className="lead-bar">Drop to grab</span>
+            <span className="lead-indent">Drop to grab</span>
           </p>
         </div>
       )}
