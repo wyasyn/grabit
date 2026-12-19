@@ -1,0 +1,54 @@
+name: Site links
+
+# Points the website's download links at the latest release. Runs when a draft release is
+# published, and again when a tag's builds finish, in case an installer arrived after that.
+# Drafts are ignored: their links do not work for visitors.
+on:
+  release:
+    types: [published]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: site-links
+
+permissions:
+  contents: write # Pushes the updated page.
+  pages: write # Starts the Pages build.
+
+jobs:
+  update:
+    name: Update download links
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: node scripts/update-site-links.ts
+
+      - name: Commit and deploy
+        run: |
+          if git diff --quiet -- docs/index.html; then
+            echo "Nothing to update."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs(site): link the downloads to the latest release" -- docs/index.html
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # Pushes made with GITHUB_TOKEN do not start a Pages build on their own.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
