@@ -110,7 +110,7 @@ pnpm version:set 0.2.0
 git commit -am "chore: release v0.2.0" && git tag v0.2.0 && git push --follow-tags
 ```
 
-The tag runs `.github/workflows/ci.yml`: checks, then Windows, macOS (Apple silicon and Intel) and Linux builds, uploaded to a **draft** release in this repository. Try the installers, then publish the draft. The website's download buttons point at the latest published release. `.github/workflows/site-links.yml` updates the links in `docs/index.html` when you publish, and again if a build finishes later.
+The tag runs `.github/workflows/ci.yml`: checks, then Windows, macOS (Apple silicon and Intel) and Linux builds, uploaded to a **draft** release in this repository. Wait for every build to finish (a build fails if the release is already published), try the installers, then publish the draft. The website's download buttons point at the latest published release. `.github/workflows/site-links.yml` updates the links in `docs/index.html` when you publish, and again if a build finishes later.
 
 ## Website
 
